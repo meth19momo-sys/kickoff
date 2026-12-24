@@ -372,8 +372,12 @@ app.patch('/api/matches/:id', (req, res) => {
 
 app.delete('/api/matches/:id', (req, res) => {
   const db = read();
-  const i = db.matches.findIndex((m) => m.id === req.params.id);
+  const i = db.matches.findIndex((match) => match.id === req.params.id);
   if (i === -1) return notFound(res);
+  const match = db.matches[i];
+  if (!isRoomOwner(match, req.get('X-Match-Owner') || '')) {
+    return res.status(403).json({ error: 'Seul le créateur du match peut le supprimer.' });
+  }
   db.matches.splice(i, 1);
   write(db);
   res.json({ ok: true });

@@ -15,6 +15,8 @@ export default function MatchDetail() {
   const [joinForm, setJoinForm] = useState({ name: '', position: 'Polyvalent' });
   const [joinError, setJoinError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [teamForm, setTeamForm] = useState({ name: '', creatorName: '', playerCount: 7 });
   const [teamError, setTeamError] = useState('');
@@ -35,6 +37,7 @@ export default function MatchDetail() {
   const full = match.participants.length >= match.maxPlayers;
   const mvp = [...match.participants].sort((a, b) => (b.votes || 0) - (a.votes || 0))[0];
   const teams = match.teams || [];
+  const matchOwnerToken = localStorage.getItem(`kickoff-match-owner-${id}`) || '';
   const savedInviteToken = localStorage.getItem(`kickoff-match-invite-${id}`) || '';
   const canCreateTeam = teams.length === 0 || (teams.length === 1 && Boolean(inviteToken));
 
@@ -62,8 +65,17 @@ export default function MatchDetail() {
 
   async function removeMatch() {
     if (!confirmDelete) { setConfirmDelete(true); return; }
-    await api.deleteMatch(match.id);
-    nav('/matches');
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      await api.deleteMatch(match.id, matchOwnerToken);
+      nav('/matches');
+    } catch (err) {
+      setDeleteError(err.message);
+      setConfirmDelete(false);
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   async function createTeam(event) {
@@ -259,9 +271,19 @@ export default function MatchDetail() {
             )}
           </section>
 
-          <button className={`btn btn-sm ${confirmDelete ? 'btn-danger' : 'btn-danger-ghost'}`} onClick={removeMatch}>
-            <Icon name="trash" size={15} /> {confirmDelete ? 'Confirmer la suppression définitive' : 'Supprimer ce match'}
-          </button>
+          {matchOwnerToken && (
+            <div>
+              <button
+                className={`btn btn-sm ${confirmDelete ? 'btn-danger' : 'btn-danger-ghost'}`}
+                onClick={removeMatch}
+                disabled={deleteBusy}
+              >
+                <Icon name="trash" size={15} />
+                {deleteBusy ? 'Suppression…' : confirmDelete ? 'Confirmer la suppression définitive' : 'Supprimer ce match'}
+              </button>
+              {deleteError && <p className="error">{deleteError}</p>}
+            </div>
+          )}
         </aside>
       </div>
     </div>

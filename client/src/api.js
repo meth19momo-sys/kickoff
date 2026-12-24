@@ -27,7 +27,10 @@ export const api = {
   createMatch: (body) => request('/api/matches', { method: 'POST', body }),
   createMatchTeam: (id, body) => request(`/api/matches/${encodeURIComponent(id)}/teams`, { method: 'POST', body }),
   updateMatch: (id, body) => request(`/api/matches/${id}`, { method: 'PATCH', body }),
-  deleteMatch: (id) => request(`/api/matches/${id}`, { method: 'DELETE' }),
+  deleteMatch: (id, ownerToken) => request(`/api/matches/${id}`, {
+    method: 'DELETE',
+    headers: { 'X-Match-Owner': ownerToken },
+  }),
   join: (id, body) => request(`/api/matches/${id}/participants`, { method: 'POST', body }),
   updateParticipant: (id, pid, body) => request(`/api/matches/${id}/participants/${pid}`, { method: 'PATCH', body }),
   removeParticipant: (id, pid) => request(`/api/matches/${id}/participants/${pid}`, { method: 'DELETE' }),
