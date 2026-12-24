@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, formatDate, formatMoney, daysUntil } from '../api.js';
+import { api, formatDate, daysUntil } from '../api.js';
 import Reveal from '../components/Reveal.jsx';
 import Icon from '../components/Icon.jsx';
 
@@ -22,9 +22,7 @@ export default function Matches() {
   const past = matches.filter((m) => daysUntil(m.date) < 0);
 
   const renderCard = (m, i) => {
-    const paid = m.participants.filter((p) => p.paid).length;
     const total = m.participants.length;
-    const pct = total ? Math.round((paid / total) * 100) : 0;
     const days = daysUntil(m.date);
     const fill = Math.min(100, Math.round((total / m.maxPlayers) * 100));
     return (
@@ -46,15 +44,11 @@ export default function Matches() {
             </p>
           )}
           <p className="match-loc"><Icon name="pin" size={15} /> {m.location}</p>
-          <p className="match-time"><Icon name="clock" size={15} /> {m.time} · <Icon name="wallet" size={15} /> {formatMoney(m.price)} / joueur</p>
+          <p className="match-time"><Icon name="clock" size={15} /> {m.time}</p>
           <div className="bar-row">
             <span>Places</span><span>{total}/{m.maxPlayers}</span>
           </div>
           <div className="bar"><div className="bar-fill anim-bar" style={{ '--w': `${fill}%` }} /></div>
-          <div className="bar-row">
-            <span>Cotisations</span><span>{paid}/{total} ont payé</span>
-          </div>
-          <div className="bar"><div className="bar-fill paid anim-bar" style={{ '--w': `${pct}%` }} /></div>
         </Link>
       </Reveal>
     );
@@ -66,7 +60,7 @@ export default function Matches() {
         <div>
           <span className="kicker">Le calendrier</span>
           <h1>Les matchs</h1>
-          <p className="page-sub">Choisis ta rencontre, inscris-toi et paie ta part avant le coup d'envoi.</p>
+          <p className="page-sub">Choisis ta rencontre, inscris-toi et retrouve les équipes.</p>
         </div>
         <Link to="/matches/new" className="btn btn-primary">
           <Icon name="plus" size={17} stroke={2.4} /> Nouveau match

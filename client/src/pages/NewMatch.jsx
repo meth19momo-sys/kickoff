@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, formatMoney } from '../api.js';
+import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
 
 const RECENT_ROOMS_KEY = 'kickoff-recent-rooms';
+const ROOM_OWNER_PREFIX = 'kickoff-room-owner-';
 
 function getRecentRooms() {
   try {
@@ -12,6 +13,19 @@ function getRecentRooms() {
   } catch {
     return [];
   }
+}
+
+function getOwnedRoomCodes() {
+  const codes = new Set(
+    getRecentRooms()
+      .map((room) => room?.code)
+      .filter((code) => typeof code === 'string'),
+  );
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(ROOM_OWNER_PREFIX)) codes.add(key.slice(ROOM_OWNER_PREFIX.length));
+  }
+  return [...codes].filter((code) => localStorage.getItem(`${ROOM_OWNER_PREFIX}${code}`));
 }
 
 export default function NewMatch() {
@@ -23,7 +37,6 @@ export default function NewMatch() {
     location: '',
     reservationName: '',
     maxPlayers: 12,
-    price: 2500,
     description: '',
   });
   const [teams, setTeams] = useState([]);
@@ -36,26 +49,26 @@ export default function NewMatch() {
 
   useEffect(() => {
     let active = true;
-    const ownedRooms = getRecentRooms().filter((room) => (
-      typeof room?.code === 'string'
-      && localStorage.getItem(`kickoff-room-owner-${room.code}`)
-    ));
+    const ownedRoomCodes = getOwnedRoomCodes();
 
     async function loadTeams() {
-      try {
-        const availableTeams = await Promise.all(ownedRooms.map(async (recentRoom) => {
-          const ownerToken = localStorage.getItem(`kickoff-room-owner-${recentRoom.code}`);
-          const room = await api.rooms.get(recentRoom.code, ownerToken || '');
-          return room.isCreator && !room.matchId
-            ? { code: room.code, name: room.name, playerCount: room.playerCount }
-            : null;
-        }));
-        if (active) setTeams(availableTeams.filter(Boolean));
-      } catch (err) {
-        if (active) setTeamLoadError(`Impossible de charger tes équipes : ${err.message}`);
-      } finally {
-        if (active) setTeamsLoading(false);
+      const results = await Promise.allSettled(ownedRoomCodes.map(async (code) => {
+        const ownerToken = localStorage.getItem(`${ROOM_OWNER_PREFIX}${code}`);
+        const room = await api.rooms.get(code, ownerToken || '');
+        return room.isCreator
+          ? { code: room.code, name: room.name, playerCount: room.playerCount, alreadyMatched: Boolean(room.matchId) }
+          : null;
+      }));
+      if (!active) return;
+      const availableTeams = results.flatMap((result) => (
+        result.status === 'fulfilled' && result.value ? [result.value] : []
+      ));
+      const failedLookups = results.filter((result) => result.status === 'rejected').length;
+      setTeams(availableTeams);
+      if (failedLookups) {
+        setTeamLoadError(`${failedLookups} équipe${failedLookups === 1 ? '' : 's'} n’a pas pu être vérifiée.`);
       }
+      setTeamsLoading(false);
     }
 
     loadTeams();
@@ -80,14 +93,22 @@ export default function NewMatch() {
       if (created.opponentInviteToken) {
         localStorage.setItem(`kickoff-match-invite-${created.id}`, created.opponentInviteToken);
       }
+      if (created.teamRoom) {
+        const { room, memberId, ownerToken: roomOwnerToken } = created.teamRoom;
+        localStorage.setItem(`kickoff-room-member-${room.code}`, memberId);
+        localStorage.setItem(`${ROOM_OWNER_PREFIX}${room.code}`, roomOwnerToken);
+        const recentRooms = getRecentRooms().filter((item) => item?.code !== room.code);
+        localStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify([
+          { code: room.code, name: room.name, memberId },
+          ...recentRooms,
+        ].slice(0, 8)));
+      }
       nav(`/matches/${created.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   }
-
-  const total = (Number(form.maxPlayers) || 0) * (Number(form.price) || 0);
 
   return (
     <div className="form-page">
@@ -96,7 +117,7 @@ export default function NewMatch() {
         <div>
           <span className="kicker">Coup d'envoi</span>
           <h1>Nouveau match</h1>
-          <p className="page-sub">Donne envie à la team de venir. Un bon titre, un lieu précis, un prix clair.</p>
+          <p className="page-sub">Donne envie à la team de venir. Indique le lieu, l’heure et les informations pratiques.</p>
         </div>
       </div>
       <form className="card form" onSubmit={submit}>
@@ -122,25 +143,16 @@ export default function NewMatch() {
             <option value="">{teamsLoading ? 'Chargement des équipes…' : 'Créer le match sans équipe associée'}</option>
             {teams.map((team) => (
               <option key={team.code} value={team.code}>
-                {team.name} · {team.playerCount} contre {team.playerCount}
+                {team.name} · {team.playerCount} contre {team.playerCount}{team.alreadyMatched ? ' · déjà liée à un match' : ''}
               </option>
             ))}
           </select>
         </label>
-        <p className="muted">Tu peux associer une équipe créée dans « Mon équipe » : son effectif existant sera conservé.</p>
+        <p className="muted">Seules tes équipes créées sur ce site apparaissent ici. L’effectif est copié au match; l’équipe d’origine et ses cotisations restent inchangées.</p>
         {teamLoadError && <p className="error">{teamLoadError}</p>}
-        <div className="grid-2">
-          <label>Nombre de places
-            <input type="number" min="2" max="40" value={form.maxPlayers} onChange={set('maxPlayers')} />
-          </label>
-          <label>Prix par joueur (FCFA)
-            <input type="number" min="0" step="500" value={form.price} onChange={set('price')} />
-          </label>
-        </div>
-        <div className="form-preview">
-          <span><Icon name="users" size={15} /> {form.maxPlayers} places</span>
-          <span><Icon name="wallet" size={15} /> {formatMoney(total)} de caisse potentielle</span>
-        </div>
+        <label>Nombre de places
+          <input type="number" min="2" max="40" value={form.maxPlayers} onChange={set('maxPlayers')} />
+        </label>
         <label>Description (infos pratiques, chasubles, ballon…)
           <textarea rows="4" value={form.description} onChange={set('description')} placeholder="Ambiance, matériel à prévoir, règles…" maxLength={800} />
         </label>

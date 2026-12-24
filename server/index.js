@@ -205,14 +205,23 @@ const matchView = (db, match) => {
 app.get('/api/stats', (_req, res) => {
   const db = read();
   const participants = db.matches.flatMap((m) => m.participants || []);
-  const paid = participants.filter((p) => p.paid);
-  const collected = paid.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const teamPlayers = db.rooms.flatMap((room) => (
+    (room.players || []).map((player) => ({
+      name: player.name,
+      contribution: playerContributionAmount(room, player),
+    }))
+  ));
+  const paidCount = teamPlayers.filter((player) => player.contribution > 0).length;
+  const collected = db.rooms.reduce((total, room) => total + teamContributionCollected(room), 0);
+  const names = [...participants, ...teamPlayers]
+    .map((player) => typeof player.name === 'string' ? player.name.toLowerCase() : '')
+    .filter(Boolean);
   res.json({
     matches: db.matches.length,
-    players: new Set(participants.map((p) => p.name.toLowerCase())).size,
-    registered: participants.length,
-    paidCount: paid.length,
-    unpaidCount: participants.length - paid.length,
+    players: new Set(names).size,
+    registered: participants.length + teamPlayers.length,
+    paidCount,
+    unpaidCount: teamPlayers.length - paidCount,
     collected,
     posts: db.posts.length,
   });
@@ -236,21 +245,20 @@ app.post('/api/matches', (req, res) => {
   if (!title || !date || !time || !location) return bad(res, 'Titre, date, heure et lieu sont obligatoires.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad(res, 'Date invalide.');
   const maxPlayers = Math.min(40, Math.max(2, Number(req.body.maxPlayers) || 12));
-  const price = Math.max(0, Number(req.body.price) || 0);
+  const price = 0;
   const db = read();
   const existingTeam = teamCode ? getRoom(db, teamCode) : null;
   if (teamCode && !existingTeam) return notFound(res);
   if (existingTeam && !isRoomOwner(existingTeam, teamOwnerToken)) {
     return res.status(403).json({ error: 'Seul le créateur de l’équipe peut l’associer au match.' });
   }
-  if (existingTeam && existingTeam.matchId && db.matches.some((item) => item.id === existingTeam.matchId)) {
-    return bad(res, 'Cette équipe est déjà liée à un match.');
-  }
 
   const ownerToken = crypto.randomBytes(32).toString('base64url');
   const opponentInviteToken = existingTeam ? crypto.randomBytes(32).toString('base64url') : '';
+  const matchId = uid('m');
+  const createdAt = new Date().toISOString();
   const match = {
-    id: uid('m'),
+    id: matchId,
     title,
     date,
     time,
@@ -261,19 +269,81 @@ app.post('/api/matches', (req, res) => {
     description: clean(req.body.description, 800),
     ownerTokenHash: hashToken(ownerToken),
     ...(opponentInviteToken ? { opponentInviteHash: hashToken(opponentInviteToken) } : {}),
-    createdAt: new Date().toISOString(),
+    createdAt,
     participants: [],
   };
+
+  let teamRoom;
+  let teamMember;
+  let teamOwnerTokenForCopy = '';
   if (existingTeam) {
-    existingTeam.matchId = match.id;
-    existingTeam.matchSide = 'home';
+    if (!validPlayerCount(existingTeam.playerCount)) {
+      return bad(res, 'Le format de cette équipe ne peut pas être utilisé pour un match.');
+    }
+    let code;
+    do {
+      code = crypto.randomBytes(4).toString('hex').toUpperCase();
+    } while (db.rooms.some((room) => room.code === code));
+    const members = Array.isArray(existingTeam.members) ? existingTeam.members : [];
+    const captain = members.find((member) => member.id === existingTeam.creatorId) || members[0];
+    const captainName = clean(captain?.name || existingTeam.coach, 60)
+      || clean(existingTeam.name, 60)
+      || 'Capitaine';
+    teamMember = {
+      id: uid('mem'),
+      name: captainName,
+      joinedAt: createdAt,
+      voiceActive: false,
+    };
+    teamOwnerTokenForCopy = crypto.randomBytes(32).toString('base64url');
+    teamRoom = {
+      code,
+      name: clean(existingTeam.name, 80) || 'Mon équipe',
+      playerCount: existingTeam.playerCount,
+      formation: VALID_FORMATIONS[existingTeam.playerCount].includes(existingTeam.formation)
+        ? existingTeam.formation
+        : DEFAULT_FORMATIONS[existingTeam.playerCount],
+      ...(clean(existingTeam.coach, 60) ? { coach: clean(existingTeam.coach, 60) } : {}),
+      rosterSource: 'manual',
+      matchId,
+      matchSide: 'home',
+      createdAt,
+      creatorId: teamMember.id,
+      ownerTokenHash: hashToken(teamOwnerTokenForCopy),
+      members: [teamMember],
+      players: (Array.isArray(existingTeam.players) ? existingTeam.players : [])
+        .filter((player) => player && typeof player.name === 'string' && player.name.trim())
+        .map((player) => {
+          const placed = Number.isFinite(player.x) && Number.isFinite(player.y)
+            && player.x >= 0 && player.x <= 100 && player.y >= 0 && player.y <= 100;
+          return {
+            id: uid('p'),
+            name: clean(player.name, 60),
+            position: clean(player.position, 40) || 'Polyvalent',
+            ...(validJerseyNumber(player.number) ? { number: player.number } : {}),
+            ...(placed ? { x: player.x, y: player.y, onPitch: true } : { onPitch: false }),
+          };
+        }),
+      messages: [],
+      signals: [],
+      signalSeq: 0,
+    };
   }
+
   db.matches.push(match);
+  if (teamRoom) db.rooms.push(teamRoom);
   write(db);
   res.status(201).json({
     ...matchView(db, match),
     ownerToken,
     ...(opponentInviteToken ? { opponentInviteToken } : {}),
+    ...(teamRoom ? {
+      teamRoom: {
+        room: roomView(db, teamRoom, teamOwnerTokenForCopy),
+        memberId: teamMember.id,
+        ownerToken: teamOwnerTokenForCopy,
+      },
+    } : {}),
   });
 });
 

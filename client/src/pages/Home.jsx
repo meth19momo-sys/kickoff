@@ -14,7 +14,7 @@ import Icon from '../components/Icon.jsx';
 
 const TICKER = [
   'MATCHS ENTRE AMIS',
-  'CAISSE SUIVIE EN DIRECT',
+  'COTISATIONS D’ÉQUIPE EN DIRECT',
   'HOMME DU MATCH',
   'BLOG DU VESTIAIRE',
   'ZÉRO EMBROUILLE DE PAIEMENT',
@@ -22,9 +22,9 @@ const TICKER = [
 ];
 
 const STEPS = [
-  { num: '01', title: 'Crée le match', desc: "Lieu, date, prix par joueur et nombre de places. En 30 secondes, la team a le lien.", icon: 'calendar' },
+  { num: '01', title: 'Crée le match', desc: "Lieu, date et nombre de places. En 30 secondes, la team a le lien.", icon: 'calendar' },
   { num: '02', title: "Chacun s'inscrit", desc: 'Les potes ajoutent leur prénom et leur poste. Le compteur de places se remplit en direct.', icon: 'users' },
-  { num: '03', title: 'Suis la caisse', desc: "Un clic pour valider un paiement. Tu vois toujours qui a cotisé et qui doit encore.", icon: 'wallet' },
+  { num: '03', title: 'Suis les cotisations des équipes', desc: "Les capitaines définissent l’objectif de leur équipe et enregistrent les versements par joueur.", icon: 'wallet' },
   { num: '04', title: "Élis l'homme du match", desc: 'Chaque joueur vote pour le meilleur du terrain. Le MVP est affiché au vestiaire.', icon: 'star' },
 ];
 
@@ -66,7 +66,6 @@ export default function Home() {
 
   const next = matches.find((m) => daysUntil(m.date) >= 0) || matches[matches.length - 1];
   const days = next ? daysUntil(next.date) : null;
-  const nextPaid = next ? next.participants.filter((p) => p.paid).length : 0;
 
   return (
     <>
@@ -84,7 +83,7 @@ export default function Home() {
             <h1 className="hero-title">
               <span className="line anim-2"><span>Organise</span> <span>tes matchs.</span></span>
               <span className="line anim-3">
-                <span className="accent">Suis la caisse.</span>
+                <span className="accent">Suis les cotisations.</span>
               </span>
               <span className="line line-rot anim-4">
                 <span className="rot-static">Direction le</span>
@@ -96,7 +95,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="hero-sub anim-5">
-              Inscris les joueurs, coche qui a cotisé, vote pour l'homme du match et raconte les meilleures histoires dans le blog.
+              Organise les équipes, suis leurs cotisations, vote pour l'homme du match et raconte les meilleures histoires dans le blog.
               Tout le monde est au courant, personne ne se cache.
             </p>
             <div className="hero-actions anim-6">
@@ -137,7 +136,6 @@ export default function Home() {
             <Countdown date={next.date} time={next.time} />
             <div className="nf-foot">
               <span className="nf-people"><Icon name="users" size={15} /> {next.participants.length}/{next.maxPlayers}</span>
-              <span className="nf-paid"><Icon name="check" size={15} /> {nextPaid} payés</span>
               <Link to={`/matches/${next.id}`} className="btn btn-primary btn-sm">
                 S'inscrire <Icon name="arrowRight" size={15} />
               </Link>
@@ -163,8 +161,8 @@ export default function Home() {
           {[
             { value: stats.matches, label: 'Matchs organisés', icon: 'ball' },
             { value: stats.players, label: 'Joueurs uniques', icon: 'users' },
-            { value: stats.collected, suffix: ' FCFA', label: 'Cotisations encaissées', icon: 'wallet', accent: true },
-            { value: stats.unpaidCount, label: 'En attente de paiement', icon: 'clock' },
+            { value: stats.collected, suffix: ' FCFA', label: 'Cotisations des équipes', icon: 'wallet', accent: true },
+            { value: stats.unpaidCount, label: 'Joueurs sans cotisation', icon: 'clock' },
           ].map((s, i) => (
             <Reveal key={s.label} delay={i * 90}>
               <TiltCard className={`stat-card glass ${s.accent ? 'accent' : ''}`}>
@@ -206,23 +204,23 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ============ TERRAIN 3D + CAISSE ============ */}
+      {/* ============ TERRAIN 3D + COTISATIONS D’ÉQUIPE ============ */}
       <section className="section split">
         <Reveal variant="left">
           <div className="split-copy">
-            <span className="kicker">La caisse, en direct</span>
-            <h2>Personne ne se cache.<br /><span className="accent">Surtout pas les dettes.</span></h2>
+            <span className="kicker">Les cotisations de l’équipe</span>
+            <h2>Chaque équipe suit son objectif.<br /><span className="accent">Jusqu’au dernier franc.</span></h2>
             <p className="split-text">
-              Chaque joueur voit en un coup d'œil qui a payé, combien reste dans la caisse et qui relancer.
+              Le capitaine définit la cotisation totale et enregistre ce que chaque joueur verse dans le vestiaire.
               Le MVP se choisit au vote, comme dans un vrai vestiaire.
             </p>
             <ul className="check-list">
-              <li><span><Icon name="check" size={15} stroke={2.6} /></span> Caisse mise à jour à chaque paiement</li>
-              <li><span><Icon name="check" size={15} stroke={2.6} /></span> Liste des retardataires prête à copier</li>
+              <li><span><Icon name="check" size={15} stroke={2.6} /></span> Progression calculée pour chaque équipe</li>
+              <li><span><Icon name="check" size={15} stroke={2.6} /></span> Versements enregistrés par joueur</li>
               <li><span><Icon name="check" size={15} stroke={2.6} /></span> Vote homme du match intégré</li>
             </ul>
             <Magnetic>
-              <Link to="/matches" className="btn btn-ghost">Ouvrir le vestiaire <Icon name="arrowRight" size={17} /></Link>
+              <Link to="/team" className="btn btn-ghost">Ouvrir mon équipe <Icon name="arrowRight" size={17} /></Link>
             </Magnetic>
           </div>
         </Reveal>
@@ -309,7 +307,7 @@ export default function Home() {
             <div className="cta-content">
               <span className="kicker">Coup d'envoi</span>
               <h2>Le prochain match,<br />c'est toi qui l'organises.</h2>
-              <p>Un lien, une heure, un terrain. La team s'inscrit, la caisse se remplit toute seule.</p>
+              <p>Un lien, une heure, un terrain. La team s’inscrit et suit sa cotisation dans le vestiaire.</p>
               <Magnetic>
                 <Link to="/matches/new" className="btn btn-primary btn-lg btn-shine">
                   Lancer un match <Icon name="ball" size={18} />

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, formatDate, formatDateTime, formatMoney, daysUntil } from '../api.js';
+import { api, formatDate, daysUntil } from '../api.js';
 import Icon from '../components/Icon.jsx';
-import Confetti from '../components/Confetti.jsx';
 
 const POSITIONS = ['Gardien', 'Défenseur', 'Milieu', 'Attaquant', 'Ailier', 'Polyvalent'];
-const METHODS = ['Espèces', 'Mobile Money', 'Virement', 'Autre'];
 
 export default function MatchDetail() {
   const { id } = useParams();
@@ -18,7 +16,6 @@ export default function MatchDetail() {
   const [joinError, setJoinError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [fire, setFire] = useState(0);
   const [teamForm, setTeamForm] = useState({ name: '', creatorName: '', playerCount: 7 });
   const [teamError, setTeamError] = useState('');
   const [teamBusy, setTeamBusy] = useState(false);
@@ -33,17 +30,10 @@ export default function MatchDetail() {
   if (error) return <div className="empty">{error} — <Link to="/matches">Retour aux matchs</Link></div>;
   if (!match) return <div className="empty">Chargement…</div>;
 
-  const paidList = match.participants.filter((p) => p.paid);
-  const unpaidList = match.participants.filter((p) => !p.paid);
-  const collected = paidList.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-  const expected = match.participants.length * match.price;
-  const remaining = Math.max(0, expected - collected);
-  const pct = expected ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
   const fill = Math.min(100, Math.round((match.participants.length / match.maxPlayers) * 100));
   const days = daysUntil(match.date);
   const full = match.participants.length >= match.maxPlayers;
   const mvp = [...match.participants].sort((a, b) => (b.votes || 0) - (a.votes || 0))[0];
-  const allPaid = match.participants.length > 0 && unpaidList.length === 0;
   const teams = match.teams || [];
   const savedInviteToken = localStorage.getItem(`kickoff-match-invite-${id}`) || '';
   const canCreateTeam = teams.length === 0 || (teams.length === 1 && Boolean(inviteToken));
@@ -62,13 +52,6 @@ export default function MatchDetail() {
       setFire((n) => n + 1);
       load();
     } catch (err) { setJoinError(err.message); }
-  }
-
-  async function togglePaid(p) {
-    await run(async () => {
-      await api.updateParticipant(match.id, p.id, { paid: !p.paid, amount: p.paid ? undefined : match.price, method: p.paid ? undefined : 'Espèces' });
-      if (!p.paid && unpaidList.length === 1) setFire((n) => n + 1);
-    });
   }
 
   async function remove(p) {
@@ -137,7 +120,6 @@ export default function MatchDetail() {
 
   return (
     <div className="detail">
-      <Confetti fire={fire} />
       <Link to="/matches" className="back-link"><Icon name="arrowLeft" size={15} /> Tous les matchs</Link>
 
       <div className="detail-hero">
@@ -149,15 +131,8 @@ export default function MatchDetail() {
           <p className="detail-meta"><Icon name="calendar" size={17} /> {formatDate(match.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à {match.time}</p>
           <p className="detail-meta"><Icon name="pin" size={17} /> {match.location}</p>
           {match.reservationName && <p className="detail-meta"><Icon name="check" size={17} /> Réservation : {match.reservationName}</p>}
-          <p className="detail-meta"><Icon name="wallet" size={17} /> {formatMoney(match.price)} par joueur · <Icon name="users" size={17} /> {match.participants.length}/{match.maxPlayers} inscrits</p>
+          <p className="detail-meta"><Icon name="users" size={17} /> {match.participants.length}/{match.maxPlayers} inscrits</p>
           {match.description && <p className="detail-desc">{match.description}</p>}
-        </div>
-        <div className="caisse-card">
-          <span className="caisse-label"><Icon name="wallet" size={15} /> Caisse du match</span>
-          <strong className="caisse-amount">{formatMoney(collected)}</strong>
-          <span className="caisse-sub">sur {formatMoney(expected)} attendus</span>
-          <div className="bar big"><div className="bar-fill paid" style={{ width: `${pct}%` }} /></div>
-          <span className="caisse-sub">{remaining > 0 ? `Reste ${formatMoney(remaining)} à encaisser` : (allPaid ? 'Tout le monde a cotisé, caisse pleine !' : 'Aucune cotisation enregistrée pour le moment')}</span>
         </div>
       </div>
 
@@ -232,21 +207,13 @@ export default function MatchDetail() {
 
           <ul className="player-list">
             {match.participants.map((p) => (
-              <li key={p.id} className={`player ${p.paid ? 'is-paid' : 'is-unpaid'}`}>
+              <li key={p.id} className="player">
                 <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
                 <div className="player-info">
                   <strong>{p.name}</strong>
                   <span className="player-pos"><Icon name={positionIcon(p.position)} size={13} /> {p.position}</span>
-                  {p.paid ? (
-                    <span className="paid-info"><Icon name="check" size={13} stroke={2.6} /> {formatMoney(p.amount)} · {p.method} · {formatDateTime(p.paidAt)}</span>
-                  ) : (
-                    <span className="unpaid-info"><Icon name="clock" size={13} /> N'a pas encore cotisé ({formatMoney(match.price)})</span>
-                  )}
                 </div>
                 <div className="player-actions">
-                  <button className={`btn btn-sm ${p.paid ? 'btn-ghost' : 'btn-success'}`} onClick={() => togglePaid(p)} disabled={busy}>
-                    {p.paid ? 'Annuler' : 'Marquer payé'}
-                  </button>
                   <button className="btn btn-sm btn-vote" onClick={() => run(() => api.vote(match.id, p.id))} disabled={busy} title="Voter pour l'homme du match">
                     <Icon name="star" size={15} /> {p.votes || 0}
                   </button>
@@ -257,12 +224,6 @@ export default function MatchDetail() {
               </li>
             ))}
           </ul>
-
-          {unpaidList.length > 0 && (
-            <div className="relance">
-              <span><Icon name="clock" size={15} /> À relancer :</span> {unpaidList.map((p) => p.name).join(', ')}
-            </div>
-          )}
         </section>
 
         <aside className="side-col">
@@ -296,15 +257,6 @@ export default function MatchDetail() {
             ) : (
               <p className="muted">Pas encore de vote. Clique sur l'étoile à côté d'un joueur après le match.</p>
             )}
-          </section>
-
-          <section className="card">
-            <h2>Caisse en un coup d'œil</h2>
-            <div className="mini-stats">
-              <div><strong>{paidList.length}</strong><span>ont payé</span></div>
-              <div><strong>{unpaidList.length}</strong><span>en attente</span></div>
-              <div><strong>{formatMoney(collected)}</strong><span>encaissés</span></div>
-            </div>
           </section>
 
           <button className={`btn btn-sm ${confirmDelete ? 'btn-danger' : 'btn-danger-ghost'}`} onClick={removeMatch}>
