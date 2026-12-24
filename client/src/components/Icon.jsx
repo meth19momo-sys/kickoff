@@ -1,5 +1,11 @@
 // Bibliothèque d'icônes SVG inline (trait 1.8, style géométrique).
 const PATHS = {
+  home: (
+    <>
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5.5 9v11h13V9M9 20v-6h6v6" />
+    </>
+  ),
   ball: (
     <>
       <circle cx="12" cy="12" r="9.5" />

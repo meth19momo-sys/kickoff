@@ -36,7 +36,6 @@ export default function NewMatch() {
     time: '18:00',
     location: '',
     reservationName: '',
-    maxPlayers: 12,
     description: '',
   });
   const [teams, setTeams] = useState([]);
@@ -150,9 +149,6 @@ export default function NewMatch() {
         </label>
         <p className="muted">Seules tes équipes créées sur ce site apparaissent ici. L’effectif est copié au match; l’équipe d’origine et ses cotisations restent inchangées.</p>
         {teamLoadError && <p className="error">{teamLoadError}</p>}
-        <label>Nombre de places
-          <input type="number" min="2" max="40" value={form.maxPlayers} onChange={set('maxPlayers')} />
-        </label>
         <label>Description (infos pratiques, chasubles, ballon…)
           <textarea rows="4" value={form.description} onChange={set('description')} placeholder="Ambiance, matériel à prévoir, règles…" maxLength={800} />
         </label>
