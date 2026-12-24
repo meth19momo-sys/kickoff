@@ -36,7 +36,7 @@ export default function Navbar() {
         <span className="brand-text">KICK<em>OFF</em></span>
       </Link>
 
-      <nav className={`nav ${open ? 'is-open' : ''}`} aria-label="Navigation principale">
+      <nav id="primary-navigation" className={`nav ${open ? 'is-open' : ''}`} aria-label="Navigation principale">
         <NavLink to="/" end>Accueil</NavLink>
         <NavLink to="/matches">Matchs</NavLink>
         <NavLink to="/rooms">Salles</NavLink>
@@ -58,6 +58,7 @@ export default function Navbar() {
         type="button"
         className="nav-burger"
         aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
+        aria-controls="primary-navigation"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >

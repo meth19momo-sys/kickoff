@@ -1755,3 +1755,83 @@ input[type='date'], input[type='time'] { color-scheme: dark; }
   .room-contribution-head { align-items: flex-start; flex-direction: column; }
   .room-contribution-form { align-items: stretch; flex-direction: column; }
 }
+
+/* Keep the compact navigation available on phones, tablets, and touch-first browsers. */
+@media (max-width: 1180px), (hover: none) and (pointer: coarse) {
+  .topbar { gap: 12px; padding: 10px 16px; }
+  .topbar .nav-burger {
+    display: inline-grid !important;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    place-items: center;
+    margin-left: auto;
+    padding: 0;
+    visibility: visible;
+    opacity: 1;
+    position: relative;
+    z-index: 102;
+  }
+  .topbar .nav-cta { display: none !important; }
+  .topbar nav.nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-height: calc(100dvh - 68px);
+    overflow-y: auto;
+    margin: 0;
+    padding: 10px 16px 20px;
+    background: rgba(21, 17, 15, 0.98);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--line);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-10px);
+    transition: opacity 0.25s var(--ease), transform 0.25s var(--ease), visibility 0.25s;
+    z-index: 101;
+  }
+  .topbar nav.nav.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  .topbar nav.nav a { min-height: 46px; padding: 12px 16px; border-radius: 14px; }
+  .topbar nav.nav a.nav-mobile-cta {
+    display: inline-flex !important;
+    justify-content: center;
+    margin-top: 8px;
+    padding: 14px 18px !important;
+    border-radius: 999px !important;
+    color: var(--accent-ink);
+    background: var(--accent);
+  }
+}
+
+@media (max-width: 760px) {
+  .main.page-enter { width: calc(100% - 28px); }
+  .topbar { padding-right: 14px; padding-left: 14px; }
+  .rooms-page, .fields-page, .deals-page { width: 100%; }
+  .page-head, .section-head, .rooms-hero, .team-room-head { min-width: 0; }
+  .page-head > div, .section-head > div { min-width: 0; }
+  .grid-2, .rooms-dashboard, .team-room-grid, .fields-layout, .deal-price-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .match-card, .post-card, .room-panel, .team-room-panel { min-width: 0; }
+  input, select, textarea, button { max-width: 100%; }
+  img, video, canvas, svg { max-width: 100%; }
+}
+
+@media (max-width: 420px) {
+  .topbar { padding-right: 10px; padding-left: 10px; }
+  .brand { gap: 7px; font-size: 1.15rem; }
+  .brand-mark { width: 30px; height: 30px; }
+  .topbar .nav-burger { width: 46px; height: 46px; flex-basis: 46px; }
+}
