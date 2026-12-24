@@ -36,12 +36,12 @@ Le serveur Express sert alors le site compilé sur http://localhost:4000.
 
 ## Préparer le déploiement sur Render
 
-Le fichier `render.yaml` configure le service Node, la compilation du client, le contrôle de santé et un disque persistant pour `server/data`. Le stockage JSON nécessite une instance unique avec disque persistant ; le plan Render configuré est payant. Le dépôt ne contient pas `server/data/db.json` : la première mise en ligne démarrera avec une base vide.
+Le fichier `render.yaml` configure le service Node, la compilation du client et le contrôle de santé sur le plan gratuit. Le dépôt ne contient pas `server/data/db.json` : la première mise en ligne démarrera avec une base vide. Le plan gratuit n’a pas de disque persistant : la base JSON et les fichiers téléversés peuvent être effacés lors d’un redémarrage ou d’un redéploiement, et le service peut s’endormir après une période d’inactivité. Ne l’utilise pas pour conserver des données importantes.
 
 Quand tu seras prêt à le déployer :
 
 1. Sur [Render](https://dashboard.render.com/), choisis **New → Blueprint** et sélectionne le dépôt GitHub `meth19momo-sys/kickoff`.
-2. Vérifie le coût du service et du disque, puis applique la configuration.
+2. Vérifie que le service est bien indiqué comme gratuit, puis applique la configuration.
 3. Le site et l’API seront servis par la même adresse Render. `/api/stats` sert de contrôle de santé.
 
 Le déploiement automatique après chaque push est désactivé dans `render.yaml` ; tu pourras lancer les mises à jour manuellement depuis Render.

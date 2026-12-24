@@ -1347,16 +1347,16 @@ input[type='date'], input[type='time'] { color-scheme: dark; }
 .roster-head h3 { font-size: 1rem; }
 .roster-head span { color: var(--muted); font-size: 0.74rem; }
 .room-roster { display: flex; flex-direction: column; gap: 7px; max-height: 238px; overflow-y: auto; }
-.roster-entry { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.roster-entry { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
 .roster-player {
-  display: flex; align-items: center; gap: 10px; text-align: left; flex: 1; width: auto; min-width: 0; padding: 8px 10px;
+  display: flex; align-items: center; gap: 10px; text-align: left; flex: none; width: 100%; min-width: 0; padding: 8px 10px;
   color: var(--text); background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); border-radius: 13px; cursor: pointer;
 }
 .roster-player.is-selected { border-color: var(--accent); background: var(--accent-soft); }
 .roster-player.is-entering { animation: rosterArrival 0.55s var(--ease) both; }
 .roster-unplace { padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: transparent; font: inherit; font-size: 0.67rem; cursor: pointer; }
 .roster-unplace:hover { color: var(--accent); border-color: var(--accent-line); }
-.roster-management { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.roster-management { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; width: 100%; min-width: 0; }
 .roster-paid-toggle { display: inline-flex; align-items: center; gap: 5px; margin: 0 4px; color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
 .roster-paid-toggle input { accent-color: var(--accent); }
 .roster-action { padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); background: var(--card-2); font: inherit; font-size: 0.68rem; cursor: pointer; }
