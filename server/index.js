@@ -231,11 +231,24 @@ app.post('/api/matches', (req, res) => {
   const time = clean(req.body.time, 5);
   const location = clean(req.body.location, 200);
   const reservationName = clean(req.body.reservationName, 120);
+  const teamCode = clean(req.body.teamCode, 8).toUpperCase();
+  const teamOwnerToken = clean(req.body.teamOwnerToken, 100);
   if (!title || !date || !time || !location) return bad(res, 'Titre, date, heure et lieu sont obligatoires.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad(res, 'Date invalide.');
   const maxPlayers = Math.min(40, Math.max(2, Number(req.body.maxPlayers) || 12));
   const price = Math.max(0, Number(req.body.price) || 0);
+  const db = read();
+  const existingTeam = teamCode ? getRoom(db, teamCode) : null;
+  if (teamCode && !existingTeam) return notFound(res);
+  if (existingTeam && !isRoomOwner(existingTeam, teamOwnerToken)) {
+    return res.status(403).json({ error: 'Seul le créateur de l’équipe peut l’associer au match.' });
+  }
+  if (existingTeam && existingTeam.matchId && db.matches.some((item) => item.id === existingTeam.matchId)) {
+    return bad(res, 'Cette équipe est déjà liée à un match.');
+  }
+
   const ownerToken = crypto.randomBytes(32).toString('base64url');
+  const opponentInviteToken = existingTeam ? crypto.randomBytes(32).toString('base64url') : '';
   const match = {
     id: uid('m'),
     title,
@@ -247,13 +260,21 @@ app.post('/api/matches', (req, res) => {
     price,
     description: clean(req.body.description, 800),
     ownerTokenHash: hashToken(ownerToken),
+    ...(opponentInviteToken ? { opponentInviteHash: hashToken(opponentInviteToken) } : {}),
     createdAt: new Date().toISOString(),
     participants: [],
   };
-  const db = read();
+  if (existingTeam) {
+    existingTeam.matchId = match.id;
+    existingTeam.matchSide = 'home';
+  }
   db.matches.push(match);
   write(db);
-  res.status(201).json({ ...matchView(db, match), ownerToken });
+  res.status(201).json({
+    ...matchView(db, match),
+    ownerToken,
+    ...(opponentInviteToken ? { opponentInviteToken } : {}),
+  });
 });
 
 app.get('/api/matches/:id', (req, res) => {
